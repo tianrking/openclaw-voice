@@ -1,0 +1,119 @@
+# ============================================================
+#  OpenClaw 语音助手 —— 配置文件示例
+#  复制为 config.yaml 后按需修改
+# ============================================================
+
+# ----------------------------------------------------------
+#  ASR (语音识别) —— 麦克风音频 → 文本
+#
+#  三种 provider:
+#    openai-api     OpenAI Whisper 兼容 HTTP API
+#                   兼容服务: faster-whisper-server / whisper.cpp / FunASR
+#    local-command  调用本地脚本/二进制（离线，无需网络）
+#    voiceapi       ruzhila/voiceapi 格式（POST /asr_file）
+# ----------------------------------------------------------
+asr:
+  # ── 局域网模式: Jetson 上跑 faster-whisper-server ──
+  provider: openai-api
+  api_base: "http://192.168.7.44:8010"   # ← 替换为 Jetson/服务器地址
+  api_key: ""
+  model: "whisper-large-v3"
+  language: "zh"
+
+  # ── 本地模式: sherpa-onnx SenseVoice（完全离线）──
+  # provider: local-command
+  # command: "python /path/to/openclaw-voice/scripts/asr_sherpa.py {input}"
+
+  # ── 本地模式: whisper.cpp 二进制 ──
+  # provider: local-command
+  # command: "whisper-cpp -m /path/to/model.bin -f {input} -l zh --no-timestamps"
+
+  # ── 局域网模式: ruzhila/voiceapi 服务 ──
+  # provider: voiceapi
+  # api_base: "http://192.168.7.44:8000"
+
+# ----------------------------------------------------------
+#  TTS (语音合成) —— 文本 → 扬声器音频
+#
+#  三种 provider:
+#    openai-api     OpenAI TTS 兼容 HTTP API
+#                   兼容服务: CosyVoice / GPT-SoVITS / Piper HTTP
+#    local-command  调用本地脚本/二进制（离线，无需网络）
+#    voiceapi       ruzhila/voiceapi 格式（POST /tts）
+# ----------------------------------------------------------
+tts:
+  # ── 局域网模式: Jetson 上跑 TTS 服务 ──
+  provider: openai-api
+  api_base: "http://192.168.7.44:8011"   # ← 替换为 Jetson/服务器地址
+  api_key: ""
+  model: "tts-1"
+  voice: "alloy"
+  speed: 1.0
+  response_format: "wav"                 # wav | mp3 | pcm
+
+  # ── 本地模式: sherpa-onnx VITS-theresa（完全离线）──
+  # provider: local-command
+  # command: "python /path/to/openclaw-voice/scripts/tts_sherpa.py {output}"
+
+  # ── 本地模式: piper TTS ──
+  # provider: local-command
+  # command: "piper --model zh_CN-huayan-medium --output_file {output}"
+
+  # ── 局域网模式: ruzhila/voiceapi 服务 ──
+  # provider: voiceapi
+  # api_base: "http://192.168.7.44:8000"
+  # voice: "0"      # Speaker ID (整数字符串)
+  # speed: 1.0
+
+# ----------------------------------------------------------
+#  Bridge (LLM 桥接) —— 文本 → AI 回复
+#
+#  两种 provider:
+#    openclaw-cli  走 OpenClaw Agent 完整管线（工具调用/会话/路由）
+#    openai-api    直连任意 LLM API（最低延迟，适合纯对话场景）
+# ----------------------------------------------------------
+bridge:
+  # ── openclaw-cli 模式（推荐）──
+  provider: openclaw-cli
+  session_id: "voice-reachy"             # 同 session-id 的对话共享上下文
+  openclaw_bin: "openclaw"               # openclaw 可执行文件路径
+                                         # 完整路径示例:
+                                         # /home/user/.nvm/versions/node/v25.7.0/bin/openclaw
+  thinking: "low"                        # off | minimal | low | medium | high
+  timeout: 120                           # 秒
+
+  # ── openai-api 模式: 直连 Jetson/本地 LLM ──
+  # provider: openai-api
+  # api_base: "http://192.168.7.44:8002"  # vLLM / Ollama / llama.cpp server
+  # api_key: ""
+  # model: "llama-3-70b"
+  # system_prompt: "你是一个有用的语音助手，请简洁回答，保持口语化。"
+  # timeout: 60
+
+# ----------------------------------------------------------
+#  音频设备
+# ----------------------------------------------------------
+audio:
+  sample_rate: 16000
+  channels: 1
+  input_device: null      # null = 系统默认麦克风; 或填设备名/序号
+  output_device: null     # null = 系统默认扬声器; 或填设备名/序号
+  # 用 `python -m openclaw_voice --list-devices` 查看设备列表
+
+# ----------------------------------------------------------
+#  VAD (语音活动检测)
+#
+#  引擎选择:
+#    auto             自动选最佳 (silero → webrtcvad → adaptive-energy)
+#    silero           Silero VAD, 神经网络, 最准确 (需 pip install silero-vad)
+#    webrtcvad        Google WebRTC VAD, 经典可靠 (需 pip install webrtcvad)
+#    adaptive-energy  自适应能量阈值, 自动校准噪声底值, 无需额外依赖 (推荐)
+#    energy           固定 RMS 阈值, 最简单但容易误触发
+# ----------------------------------------------------------
+vad:
+  engine: adaptive-energy
+  energy_threshold: 0.015  # energy/adaptive: RMS 阈值; silero: 概率阈值
+  silence_duration: 1.5    # 静音多久算说完 (秒)
+  min_duration: 0.3        # 最短有效语音 (秒, 过滤噪声)
+  max_duration: 30.0       # 最大录音时长 (秒)
+  prefix_duration: 0.3     # 语音开始前的预缓冲 (秒)
